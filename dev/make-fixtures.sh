@@ -27,6 +27,9 @@ for ext in mp4 mkv webm; do
 done
 printf '1\n00:00:01,000 --> 00:00:05,000\nFixture subtitle\n' > "$work/sub.srt"
 printf 'WEBVTT\n\n00:00:01.000 --> 00:00:05.000\nFixture subtitle\n' > "$work/sub.vtt"
+# Real images (Jellyfin only shows decodable ones): a portrait poster and a 16:9 frame.
+ffmpeg -loglevel error -f lavfi -i "color=c=0x6a3093:size=400x600" -frames:v 1 -y "$work/poster.png"
+ffmpeg -loglevel error -f lavfi -i "testsrc=size=640x360" -frames:v 1 -y "$work/wide.png"
 printf '%%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]>>endobj\ntrailer<</Root 1 0 R>>\n%%%%EOF\n' > "$work/doc.pdf"
 
 # Empty in place: deleting the folder itself would detach a running container's bind mount.
@@ -48,6 +51,8 @@ for listing in "$listings"/*.txt; do
       *-resources/*.html|*-resources/*.htm) printf '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0; url=https://example.com/%s"></head><body></body></html>\n' "$(basename "$rel" | tr ' ' '-')" > "$dest" ;;
       *.html|*.htm) printf '<!DOCTYPE html><html><body><h1>%s</h1></body></html>\n' "$(basename "$rel")" > "$dest" ;;
       *.url) printf '[InternetShortcut]\r\nURL=https://example.com/%s\r\n' "$(basename "$rel" .url | tr ' ' '-')" > "$dest" ;;
+      */poster.png|poster.png|*/cover.png|cover.png) cp "$work/poster.png" "$dest" ;;
+      *.png) cp "$work/wide.png" "$dest" ;;
       *.md) printf '# %s\n\nFixture document.\n' "$(basename "$rel")" > "$dest" ;;
       *) printf 'fixture: %s\n' "$rel" > "$dest" ;;
     esac
@@ -66,6 +71,20 @@ cat > "$out/Sample - Markdown Notes/course.json" <<'JSON'
   },
   "lectures": {
     "01 Getting started/01 Welcome.mp4": { "title": "Hello!", "description": "Overridden description." }
+  }
+}
+JSON
+# A membership-site course: course.json carries the titles and descriptions the folder names can't.
+cat > "$out/Sample - Membership Course/course.json" <<'JSON'
+{
+  "title": "Membership Course",
+  "description": "Course description from course.json.",
+  "studio": "Example Membership",
+  "sections": {
+    "01 Module 1 Getting Grounded": { "title": "Module 1: Getting Grounded", "description": "Module description." }
+  },
+  "lectures": {
+    "01 Module 1 Getting Grounded/02 What Grounding Is.mp4": { "title": "What Grounding Is?", "description": "Lesson summary." }
   }
 }
 JSON

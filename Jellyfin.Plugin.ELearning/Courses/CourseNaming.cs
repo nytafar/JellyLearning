@@ -128,12 +128,32 @@ public static partial class CourseNaming
     }
 
     /// <summary>
-    /// Gets a value indicating whether a course-root file is the course cover image.
+    /// Gets a value indicating whether a course or section folder's file is its cover image.
     /// </summary>
     /// <param name="fileName">The file name.</param>
     /// <returns>True for poster/cover/folder images.</returns>
     public static bool IsArtwork(string fileName)
         => GetKind(fileName) == FileKind.Image && _artworkNames.Contains(Path.GetFileNameWithoutExtension(fileName));
+
+    /// <summary>
+    /// Gets a value indicating whether an image is a video's own Jellyfin image: "&lt;video&gt;-thumb.jpg"
+    /// (episode thumbnail) or "&lt;video&gt;.jpg".
+    /// </summary>
+    /// <param name="videoStem">Video file name without extension.</param>
+    /// <param name="fileName">The file name.</param>
+    /// <returns>True when the file is the video's image.</returns>
+    public static bool IsVideoImage(string videoStem, string fileName)
+    {
+        ArgumentNullException.ThrowIfNull(videoStem);
+        if (GetKind(fileName) != FileKind.Image)
+        {
+            return false;
+        }
+
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        return string.Equals(stem, videoStem, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(stem, videoStem + "-thumb", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// Splits a numeric order prefix off a name ("04. What is onabaru" → 4, "What is onabaru").

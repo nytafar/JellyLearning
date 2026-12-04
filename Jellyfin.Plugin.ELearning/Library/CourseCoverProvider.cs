@@ -16,7 +16,7 @@ namespace Jellyfin.Plugin.ELearning.Library;
 /// <summary>
 /// Generated posters (<see cref="CoverRenderer"/>) for courses and sections. A local image provider,
 /// so Jellyfin applies it on every refresh without a per-library setting; it runs after Jellyfin's
-/// own local images, so a poster/cover/folder image in the course folder still wins.
+/// own local images, so a poster/cover/folder image in the course or section folder still wins.
 /// </summary>
 public class CourseCoverProvider : ILocalImageProvider, IHasOrder
 {
@@ -79,7 +79,8 @@ public class CourseCoverProvider : ILocalImageProvider, IHasOrder
         var section = string.IsNullOrEmpty(season.Path)
             ? season.IndexNumber is { } number ? lookup.GetSeason(number) : null
             : lookup.GetSection(lookup.Relative(season.Path));
-        if (section?.SeasonNumber is null)
+        // Never over the section's own poster/cover/folder image.
+        if (section?.SeasonNumber is null || section.ArtworkPath is not null)
         {
             return null;
         }

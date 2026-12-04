@@ -120,6 +120,14 @@ public static class CourseParser
         string Rel(string child) => isImplicit ? child : folder + "/" + child;
 
         var direct = children.Where(c => !c.Contains('/', StringComparison.Ordinal)).Order(NaturalComparer.Instance).ToList();
+
+        // A section folder's own poster/cover/folder image is its artwork, not a resource.
+        var artwork = isImplicit ? null : direct.Where(CourseNaming.IsArtwork).FirstOrDefault();
+        if (artwork is not null)
+        {
+            direct.Remove(artwork);
+        }
+
         var subfolders = children
             .Where(c => c.Contains('/', StringComparison.Ordinal))
             .GroupBy(c => c[..c.IndexOf('/', StringComparison.Ordinal)], StringComparer.Ordinal)
@@ -151,6 +159,9 @@ public static class CourseParser
                 resources.Add(ctx.File(Rel(file)));
             }
         }
+
+        // Jellyfin's own episode images ("<video>-thumb.jpg", "<video>.jpg") are artwork, not attachments.
+        direct.RemoveAll(c => videos.Any(v => CourseNaming.IsVideoImage(v.Stem, c)));
 
         var lectures = new List<LectureDraft>(videos);
         foreach (var file in direct.Where(c => CourseNaming.GetKind(c) is not (FileKind.Video or FileKind.Subtitle)))
@@ -199,7 +210,8 @@ public static class CourseParser
             ordered,
             isImplicit ? [] : resources,
             over?.Order ?? sectionNumber ?? double.MaxValue,
-            Text(over?.Description));
+            Text(over?.Description),
+            artwork is null ? null : Rel(artwork));
     }
 
     // A numbered non-video file belongs to the video with the same number when it is not a readable
@@ -261,7 +273,7 @@ public static class CourseParser
         public List<SubtitleTrack> Subtitles { get; } = [];
     }
 
-    private sealed record SectionDraft(int? Number, string Title, string RelativePath, string FolderName, List<LectureDraft> Lectures, List<CourseFile> Resources, double SortKey, string? Description)
+    private sealed record SectionDraft(int? Number, string Title, string RelativePath, string FolderName, List<LectureDraft> Lectures, List<CourseFile> Resources, double SortKey, string? Description, string? ArtworkPath)
     {
         public CourseSection ToSection(int? seasonNumber)
         {
@@ -278,7 +290,7 @@ public static class CourseParser
                     l.Subtitles,
                     l.Description))
                 .ToList();
-            return new CourseSection(Number, Title, RelativePath, seasonNumber, lectures, Resources, Description);
+            return new CourseSection(Number, Title, RelativePath, seasonNumber, lectures, Resources, Description, ArtworkPath);
         }
     }
 }

@@ -12,6 +12,7 @@ namespace Jellyfin.Plugin.ELearning.Courses;
 /// <param name="Lectures">Lectures in course order.</param>
 /// <param name="Resources">Section-level files.</param>
 /// <param name="Description">Description from <c>course.json</c>, if any.</param>
+/// <param name="ArtworkPath">The section's own poster/cover/folder image, relative to the course folder, if any.</param>
 public sealed record CourseSection(
     int? Number,
     string Title,
@@ -19,4 +20,5 @@ public sealed record CourseSection(
     int? SeasonNumber,
     IReadOnlyList<CourseLecture> Lectures,
     IReadOnlyList<CourseFile> Resources,
-    string? Description = null);
+    string? Description = null,
+    string? ArtworkPath = null);

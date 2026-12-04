@@ -115,4 +115,45 @@ public class CourseParserTests
         var course = CourseParser.Parse("C", [@"01. A\01. x.mp4"]);
         Assert.Equal("01. A/01. x.mp4", course.Sections[0].Lectures[0].RelativePath);
     }
+
+    [Fact]
+    public void Section_artwork_and_video_thumbnails_are_not_resources()
+    {
+        var course = CourseParser.Parse("C", [
+            "poster.png",
+            "01 Module 1 Intro/folder.png",
+            "01 Module 1 Intro/01 Reflection.md",
+            "01 Module 1 Intro/02 What Is It.mp4",
+            "01 Module 1 Intro/02 What Is It.en.vtt",
+            "01 Module 1 Intro/02 What Is It-thumb.png",
+            "01 Module 1 Intro/03 Why.mp4",
+            "01 Module 1 Intro/03 Why.vtt",
+            "01 Module 1 Intro/03 Why.jpg",
+            "01 Module 1 Intro/04 Workbook.md",
+            "01 Module 1 Intro/04-Resources/Workbook.pdf",
+        ]);
+
+        Assert.Equal("poster.png", course.ArtworkPath);
+        Assert.Empty(course.Resources);
+        var section = Assert.Single(course.Sections);
+        Assert.Equal("01 Module 1 Intro/folder.png", section.ArtworkPath);
+        Assert.Empty(section.Resources);
+        Assert.Equal(["Reflection", "What Is It", "Why", "Workbook"], section.Lectures.Select(l => l.Title));
+        Assert.Equal([FileKind.Markdown, FileKind.Video, FileKind.Video, FileKind.Markdown], section.Lectures.Select(l => l.Kind));
+        Assert.All(section.Lectures.Take(3), l => Assert.Empty(l.Attachments));
+        Assert.Equal("en", Assert.Single(section.Lectures[1].Subtitles).Language);
+        Assert.Null(Assert.Single(section.Lectures[2].Subtitles).Language);
+        Assert.Equal("01 Module 1 Intro/04-Resources/Workbook.pdf", Assert.Single(section.Lectures[3].Attachments).RelativePath);
+    }
+
+    [Fact]
+    public void Other_images_in_a_section_stay_resources()
+    {
+        var course = CourseParser.Parse("C", ["S/01 A.mp4", "S/diagram.png", "S/01 A - slide.png"]);
+
+        var section = Assert.Single(course.Sections);
+        Assert.Null(section.ArtworkPath);
+        Assert.Equal("S/diagram.png", Assert.Single(section.Resources).RelativePath);
+        Assert.Equal("S/01 A - slide.png", Assert.Single(section.Lectures[0].Attachments).RelativePath);
+    }
 }

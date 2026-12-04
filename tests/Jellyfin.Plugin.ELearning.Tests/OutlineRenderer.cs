@@ -20,7 +20,7 @@ internal static class OutlineRenderer
         {
             var season = section.SeasonNumber is { } s ? $"S{s}" : "S-";
             sb.AppendLine();
-            sb.AppendLine(CultureInfo.InvariantCulture, $"{season}  #{section.Number?.ToString(CultureInfo.InvariantCulture) ?? "-"}  \"{section.Title}\"  <- {(section.RelativePath.Length == 0 ? "(course folder)" : section.RelativePath)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{season}  #{section.Number?.ToString(CultureInfo.InvariantCulture) ?? "-"}  \"{section.Title}\"  <- {(section.RelativePath.Length == 0 ? "(course folder)" : section.RelativePath)}{(section.ArtworkPath is null ? string.Empty : "  artwork=" + section.ArtworkPath)}");
             foreach (var lecture in section.Lectures)
             {
                 var episode = lecture.EpisodeNumber is { } e ? $"E{e}" : "--";

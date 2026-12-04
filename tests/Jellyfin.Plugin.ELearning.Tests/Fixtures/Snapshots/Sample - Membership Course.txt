@@ -1,0 +1,18 @@
+COURSE "Sample - Membership Course"  studio=-  year=-  artwork=poster.png
+
+S1  #1  "Module 1 Getting Grounded"  <- 01 Module 1 Getting Grounded  artwork=01 Module 1 Getting Grounded/folder.png
+  --   #1    Markdown "Grounding Reflection"  <- 01 Module 1 Getting Grounded/01 Grounding Reflection.md
+  E1   #2    Video    "What Grounding Is"  <- 01 Module 1 Getting Grounded/02 What Grounding Is.mp4
+         subtitle  vtt lang=en  <- 01 Module 1 Getting Grounded/02 What Grounding Is.en.vtt
+  E2   #3    Video    "Why Practise Daily"  <- 01 Module 1 Getting Grounded/03 Why Practise Daily.mp4
+         subtitle  vtt lang=en  <- 01 Module 1 Getting Grounded/03 Why Practise Daily.en.vtt
+  --   #4    Markdown "Module 1 Workbook"  <- 01 Module 1 Getting Grounded/04 Module 1 Workbook.md
+         attach    Pdf      "Module 1 Workbook.pdf"  <- 01 Module 1 Getting Grounded/04-Resources/Module 1 Workbook.pdf
+  --   #5    Markdown "Module 1 FAQs"  <- 01 Module 1 Getting Grounded/05 Module 1 FAQs.md
+
+S2  #2  "Module 2 Going Further"  <- 02 Module 2 Going Further  artwork=02 Module 2 Going Further/folder.png
+  E1   #1    Video    "Opening Talk"  <- 02 Module 2 Going Further/01 Opening Talk.mp4
+         subtitle  vtt lang=en  <- 02 Module 2 Going Further/01 Opening Talk.en.vtt
+  --   #2    Markdown "Second Reflection"  <- 02 Module 2 Going Further/02 Second Reflection.md
+  E2   #3    Video    "Closing Talk"  <- 02 Module 2 Going Further/03 Closing Talk.mp4
+         subtitle  vtt lang=en  <- 02 Module 2 Going Further/03 Closing Talk.en.vtt
