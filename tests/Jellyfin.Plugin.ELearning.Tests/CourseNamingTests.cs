@@ -124,4 +124,13 @@ public class CourseNamingTests
         Assert.NotEqual(id, CourseNaming.FileId("Course", "01/b.mp4"));
         Assert.NotEqual(id, CourseNaming.FileId("Other", "01/a.mp4"));
     }
+
+    [Theory]
+    [InlineData("KB Swing.mpeg", FileKind.Video)]
+    [InlineData("IMG_3440.mpg", FileKind.Video)]
+    [InlineData("IMG_3437.MOV", FileKind.Video)]
+    [InlineData("lecture.WMV", FileKind.Video)]
+    [InlineData("Act of Will.mp3", FileKind.Other)]
+    public void GetKind_RecognisesOlderVideoContainers(string name, FileKind expected)
+        => Assert.Equal(expected, CourseNaming.GetKind(name));
 }

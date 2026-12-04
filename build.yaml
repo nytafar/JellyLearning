@@ -15,6 +15,7 @@ artifacts:
 - "Jellyfin.Plugin.ELearning.dll"
 - "Markdig.dll"
 changelog: >
+  1.2.1: .mpg, .mpeg and .wmv files are videos (lectures), not downloads.
   1.2.0 (fork nytafar/JellyLearning, branch jellyfin-12.4): built for Jellyfin 12.4; course.json overrides;
   a section folder's poster/cover/folder image is its cover and video thumbnails (<video>-thumb.jpg) are
   no longer listed as resources.
