@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install every plugin in the plugin repository manifest on a throwaway, empty Jellyfin 12.2 and check
+"""Install every plugin in the plugin repository manifest on a throwaway, empty Jellyfin 12.4 and check
 that they all load as Active after a restart. Needs Docker; Python standard library only.
 
   dev/test-catalog-install.py                      # the published manifest on GitHub
@@ -20,9 +20,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-IMAGE = "lscr.io/linuxserver/jellyfin:version-12.2ubu2604"  # same pin as dev/compose.yaml
+IMAGE = "lscr.io/linuxserver/jellyfin:version-12.4ubu2604"  # same pin as dev/compose.yaml
 DEFAULT_MANIFEST = "https://raw.githubusercontent.com/Trevo525/JellyLearning/main/manifest.json"
-ABI = "12.2.0.0"
+ABI = "12.4.0.0"
 NETWORK, SERVER, REPO = "jl-catalog-net", "jl-catalog-jellyfin", "jl-catalog-repo"
 USER, PASSWORD = "admin", "catalog-test"
 CLIENT = 'MediaBrowser Client="catalog-test", Device="script", DeviceId="jl-catalog-test", Version="1"'

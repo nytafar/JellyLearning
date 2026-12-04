@@ -2,7 +2,7 @@
 name: "JellyLearning"
 guid: "092fc611-a198-4746-b4db-c1d2cca7ddc3"
 version: "0.1.0.0"
-targetAbi: "12.2.0.0"
+targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Watch exported e-learning courses like on the course site"
 description: >
