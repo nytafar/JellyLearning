@@ -4,7 +4,7 @@
 > # ⚠️ Early software: not well tested. Use it carefully.
 >
 > **This plugin has had very little testing.** It has automated tests (unit and snapshot tests)
-> and has been tried by hand on one Jellyfin 12.2 test instance, and that is all. It has not been
+> and has been tried by hand on Jellyfin 12.2 and 12.4 test instances, and that is all. It has not been
 > run by other people, on other setups or Jellyfin versions, or on large libraries.
 >
 > It changes how the items in your course libraries are titled and ordered, and it decides when a
@@ -21,7 +21,7 @@ JellyLearning is a Jellyfin plugin for watching exported e-learning courses (Ude
 Dometrain, Craftsy, …) like on the course site: sections and lectures in course order, exact
 resume positions, course progress, and viewable/downloadable resources. See [PLAN.md](PLAN.md) for the design and roadmap.
 
-Targets **Jellyfin 12.2** (.NET 10). Requires the
+Targets **Jellyfin 12.4** (.NET 10); this branch was retargeted from 12.2. Requires the
 [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin.
 
 ## Screenshots
@@ -57,7 +57,7 @@ resources, and the lecture resumes where you left it.
 
 ## Install
 
-Jellyfin **12.2** only (the plugin is built against 12.2's packages). The web UI needs the
+Jellyfin **12.4** only (the plugin is built against 12.4's packages; the upstream releases are built for 12.2). The web UI needs the
 [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin; this
 repository's plugin catalog lists it too, so one repository gives you both.
 
@@ -74,7 +74,7 @@ itself to `manifest.json`.)
 
 **By hand**
 
-1. Install File Transformation (3.0.3.0 or later for 12.2) from its own repository
+1. Install File Transformation (3.0.3.0, its 12.4 build) from its own repository
    `https://www.iamparadox.dev/jellyfin/plugins/manifest.json`.
 2. Download `JellyLearning_<version>.zip` from a [release](https://github.com/Trevo525/JellyLearning/releases),
    or build it with `build/package.sh <version>`, and unzip it into a new folder in Jellyfin's plugins
@@ -103,7 +103,9 @@ and the library's metadata fetchers. Only internal names keep the old working ti
    library yourself, turn off TheMovieDb/OMDb and the NFO saver, and do step 3.)
    Courses and
    sections get a generated cover (title on a purple/blue gradient); to use your own, put a
-   `poster`, `cover` or `folder` image (jpg/png) in the course folder. Covers follow the folder names:
+   `poster`, `cover` or `folder` image (jpg/png) in the course folder, or in a section folder for that
+   section. A video's `<video>-thumb.jpg` (or `<video>.jpg`) is its thumbnail; none of these images are
+   listed as resources. Covers follow the folder names:
    after renaming a course or section folder, a normal library scan draws the new one.
 3. Only for a library you made as plain Shows: Dashboard → Plugins → JellyLearning → tick the
    library under *Course libraries*, save. Then scan the library (Dashboard → Libraries → Scan all libraries).
@@ -156,7 +158,7 @@ build/package.sh 0.1.0                           # release zip -> artifacts/rele
 ```
 
 `docker compose -f dev/compose.yaml up -d` builds the plugin (in a .NET SDK container) into the
-dev Jellyfin 12.2's plugins folder, generates the test courses, starts Jellyfin and sets it up:
+dev Jellyfin 12.4's plugins folder, generates the test courses, starts Jellyfin and sets it up:
 admin account, File Transformation, a "Course Fixtures" library ticked in the plugin settings,
 an API key. The logins and the key end up in `dev/.env`. Details, options (your own courses,
 another port or state folder) and the dev scripts are in [dev/README.md](dev/README.md).
@@ -173,7 +175,7 @@ Release checklist:
 2. Tag and push (`git tag -a vX.Y.Z -m "JellyLearning X.Y.Z"`, `git push origin vX.Y.Z`); watch the `test`
    and `release` jobs on GitHub.
 3. `git pull`, then check that `manifest.json` on `main` has the new version, and install both plugins from
-   `https://raw.githubusercontent.com/Trevo525/JellyLearning/main/manifest.json` on a throwaway Jellyfin 12.2
+   `https://raw.githubusercontent.com/Trevo525/JellyLearning/main/manifest.json` on a throwaway Jellyfin 12.4
    with no plugins (see [dev/README.md](dev/README.md), "Testing the plugin catalog").
 4. If the release job fails after the tag exists: delete any draft release on GitHub, fix the workflow, move
    the tag (`git tag -f -a …`, `git push -f origin vX.Y.Z`) or tag the next patch version.

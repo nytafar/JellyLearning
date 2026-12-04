@@ -4,6 +4,12 @@ Goal: watch exported e-learning courses (Udemy, Skillshare, Dometrain, Craftsy, 
 with a "native course site" feel: ordered sections/lectures, accurate resume tracking, course
 progress, and downloadable/viewable resources (PDF, ZIP, XLSX, HTML, MD, …).
 
+## Fork note (nytafar, branch `jellyfin-12.4`, 2026-12-04)
+
+Retargeted to Jellyfin 12.4.0 (packages, targetAbi, dev image, File Transformation 12.4 build). Section
+artwork and video thumbnails are no longer listed as resources. Unit tests, verify-library, test-progress,
+test-api and test-course-json pass on a 12.4 dev instance; the web UI and player were checked headless.
+
 ## Status (2026-11-08) — resume here
 
 - **Done:** Phases 0–7, the real-library review, and Phase 8: pushed to GitHub, CI green, released
@@ -271,7 +277,8 @@ Rules settled while implementing (in addition to "Parsing rules" above):
 - Loose videos next to section folders form an implicit first section "Lectures".
 - Subtitles: `<video>{.|_|-| }<lang>[.<flag>].<ext>`, matched to the longest video name;
   unmatched subtitles become section resources.
-- Cover: `poster|cover|folder.<image>` in the course folder.
+- Cover: `poster|cover|folder.<image>` in the course folder; the same in a section folder is the section's
+  cover (fork, 2026-12-04). `<video>-thumb.<image>` / `<video>.<image>` are episode images. None are resources.
 - ~~Known limitation: slugs lose apostrophes~~ — fixed 2026-11-08 (contraction rule, see
   "Real-library review").
 - **For Phase 3**: library scans run metadata providers *before* post-scan tasks, so providers

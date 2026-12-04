@@ -1,6 +1,6 @@
 # Dev Jellyfin instance
 
-Throwaway Jellyfin **12.2** for testing the plugin, built and set up by `dev/compose.yaml`.
+Throwaway Jellyfin **12.4** for testing the plugin, built and set up by `dev/compose.yaml`.
 Needs only Docker; the dev scripts need Python 3 (standard library only).
 
 ```bash
@@ -47,6 +47,10 @@ For quick iterations `./dev/deploy.sh` does the same and restarts Jellyfin (with
 | `PUID` / `PGID` | `1000` | Your user and group (`id -u`, `id -g`): the server and setup run as them, and files the build writes are handed to them. |
 | `DEV_STATE` | `./jellyfin` | State folder, relative to `dev/` (for a second instance, together with `docker compose -p <name>` and another port). |
 
+If `docker compose up` fails with "all predefined address pools have been fully subnetted", give the
+project a subnet in an override file (`networks: default: ipam: config: [{subnet: 172.16.124.0/24}]`) and
+pass it with a second `-f`; pick a range your Docker DNS answers.
+
 Compose reads `dev/.env` for these, and the dev scripts read it for the logins, so nothing
 needs to be exported. Optional by hand: Dashboard → Playback → Resume → *Max resume
 percentage* = 100 (see PLAN.md, Phase 4); the test scripts expect the default 90.
@@ -55,7 +59,7 @@ Test courses use invented course and file names, never ones from a real library.
 
 ## Version pin
 
-The image is pinned to `version-12.2ubu2604` because `:latest` is already 12.4 and the plugin's
+The image is pinned to `version-12.4ubu2604` (was 12.2 upstream) because `:latest` moves on and the plugin's
 Jellyfin.Controller/Model package versions must match the server. Bump both together.
 Don't downgrade an existing config folder; newer servers migrate the database irreversibly.
 
@@ -92,7 +96,7 @@ Run against the running instance; each reads `dev/.env` itself.
 ## Testing the plugin catalog
 
 To check that both plugins install from `manifest.json` (the real URL, or a local copy): start a Jellyfin
-12.2 container with no plugins, finish its wizard, add the manifest under Dashboard → Plugins →
+12.4 container with no plugins, finish its wizard, add the manifest under Dashboard → Plugins →
 Repositories (API: `POST /Repositories`), install File Transformation and JellyLearning from the catalog
 (`POST /Packages/Installed/<name>?assemblyGuid=…&version=…&repositoryUrl=…`), restart, and check
 `GET /Plugins` shows both as Active. Jellyfin needs an MD5 checksum and the plugin files at the zip root.
