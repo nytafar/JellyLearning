@@ -1,0 +1,10 @@
+COURSE "Sample - Transcripts"  studio=-  year=-  artwork=-
+
+S1  #1  "Transcripts"  <- 01 Transcripts
+  E1   #1    Video    "With word timings"  <- 01 Transcripts/01 With word timings.mp4
+         subtitle  vtt lang=en  <- 01 Transcripts/01 With word timings.en.vtt
+         words     lang=en  <- 01 Transcripts/01 With word timings.en.words.json
+         attach    Markdown "Transcript.md"  <- 01 Transcripts/01-Resources/Transcript.md
+  E2   #2    Video    "Subtitles only"  <- 01 Transcripts/02 Subtitles only.mp4
+         subtitle  vtt lang=en  <- 01 Transcripts/02 Subtitles only.en.vtt
+  E3   #3    Video    "No transcript"  <- 01 Transcripts/03 No transcript.mp4

@@ -15,6 +15,8 @@ namespace Jellyfin.Plugin.ELearning.Courses;
 /// </summary>
 public static partial class CourseNaming
 {
+    private const string WordTimingsSuffix = ".words.json";
+
     private static readonly FrozenDictionary<string, FileKind> _kindsByExtension = new Dictionary<string, FileKind>(StringComparer.OrdinalIgnoreCase)
     {
         [".mp4"] = FileKind.Video,
@@ -301,8 +303,46 @@ public static partial class CourseNaming
     public static bool TryMatchSubtitle(string videoStem, string subtitleFileName, out string? language)
     {
         ArgumentNullException.ThrowIfNull(videoStem);
+        return TryMatchSidecarStem(videoStem, Path.GetFileNameWithoutExtension(subtitleFileName), out language);
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether a file is a word-timings sidecar ("&lt;video&gt;[.&lt;lang&gt;].words.json",
+    /// faster-whisper output). These belong to their video like subtitles and are never resources.
+    /// </summary>
+    /// <param name="fileName">The file name or path.</param>
+    /// <returns>True for <c>*.words.json</c>.</returns>
+    public static bool IsWordTimings(string fileName)
+    {
+        ArgumentNullException.ThrowIfNull(fileName);
+        return fileName.EndsWith(WordTimingsSuffix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Gets the language tag of a word-timings sidecar relative to its video
+    /// ("003 Introduction.en.words.json" for "003 Introduction" → "en"); separators and tags as for subtitles.
+    /// </summary>
+    /// <param name="videoStem">Video file name without extension.</param>
+    /// <param name="fileName">The sidecar's file name.</param>
+    /// <param name="language">The language tag, or null when the file name has none.</param>
+    /// <returns>True when the sidecar belongs to the video.</returns>
+    public static bool TryMatchWordTimings(string videoStem, string fileName, out string? language)
+    {
+        ArgumentNullException.ThrowIfNull(videoStem);
         language = null;
-        var stem = Path.GetFileNameWithoutExtension(subtitleFileName);
+        if (!IsWordTimings(fileName))
+        {
+            return false;
+        }
+
+        var name = Path.GetFileName(fileName);
+        return TryMatchSidecarStem(videoStem, name[..^WordTimingsSuffix.Length], out language);
+    }
+
+    // "<video>" or "<video>{.|_|-| }<lang>[.<flag>]", the stem of a subtitle or word-timings sidecar.
+    private static bool TryMatchSidecarStem(string videoStem, string stem, out string? language)
+    {
+        language = null;
         if (string.Equals(stem, videoStem, StringComparison.OrdinalIgnoreCase))
         {
             return true;

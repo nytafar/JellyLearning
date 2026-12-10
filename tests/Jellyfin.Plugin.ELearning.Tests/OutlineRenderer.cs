@@ -30,6 +30,11 @@ internal static class OutlineRenderer
                     sb.AppendLine(CultureInfo.InvariantCulture, $"         subtitle  {sub.Format} lang={sub.Language ?? "-"}  <- {sub.RelativePath}");
                 }
 
+                foreach (var words in lecture.WordTimings ?? [])
+                {
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"         words     lang={words.Language ?? "-"}  <- {words.RelativePath}");
+                }
+
                 foreach (var file in lecture.Attachments)
                 {
                     sb.AppendLine(CultureInfo.InvariantCulture, $"         attach    {File(file)}");

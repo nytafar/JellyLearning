@@ -15,6 +15,7 @@ namespace Jellyfin.Plugin.ELearning.Courses;
 /// <param name="Attachments">Files that belong to this lecture.</param>
 /// <param name="Subtitles">Sidecar subtitles (videos only).</param>
 /// <param name="Description">Description from <c>course.json</c>, if any.</param>
+/// <param name="WordTimings">Word-timings sidecars (videos only); null in indexes written before 1.3.0.</param>
 public sealed record CourseLecture(
     string Id,
     FileKind Kind,
@@ -24,7 +25,8 @@ public sealed record CourseLecture(
     int? EpisodeNumber,
     IReadOnlyList<CourseFile> Attachments,
     IReadOnlyList<SubtitleTrack> Subtitles,
-    string? Description = null)
+    string? Description = null,
+    IReadOnlyList<WordTimingsFile>? WordTimings = null)
 {
     /// <summary>
     /// Gets the lecture's main file as a <see cref="CourseFile"/>.

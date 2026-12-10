@@ -1,0 +1,7 @@
+01 Transcripts/01 With word timings.mp4
+01 Transcripts/01 With word timings.en.vtt
+01 Transcripts/01 With word timings.en.words.json
+01 Transcripts/01-Resources/Transcript.md
+01 Transcripts/02 Subtitles only.mp4
+01 Transcripts/02 Subtitles only.en.vtt
+01 Transcripts/03 No transcript.mp4

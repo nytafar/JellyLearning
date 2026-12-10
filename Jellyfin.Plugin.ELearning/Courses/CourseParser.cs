@@ -34,13 +34,18 @@ public static class CourseParser
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
+        // Word-timings sidecars belong to the video next to them (see BuildSection) and are never
+        // resources or lectures; one without a video is ignored.
+        var wordTimings = files.Where(CourseNaming.IsWordTimings).ToList();
+        files.RemoveAll(CourseNaming.IsWordTimings);
+
         var rootFiles = files.Where(p => !p.Contains('/', StringComparison.Ordinal)).ToList();
         var folders = files
             .Where(p => p.Contains('/', StringComparison.Ordinal))
             .GroupBy(p => p[..p.IndexOf('/', StringComparison.Ordinal)], StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Select(p => p[(g.Key.Length + 1)..]).ToList(), StringComparer.Ordinal);
 
-        var ctx = new Context(idScope ?? folderName, overrides);
+        var ctx = new Context(idScope ?? folderName, overrides, wordTimings);
         var artwork = rootFiles.Where(CourseNaming.IsArtwork).Order(NaturalComparer.Instance).FirstOrDefault();
         if (artwork is not null)
         {
@@ -160,6 +165,18 @@ public static class CourseParser
             }
         }
 
+        var folderPrefix = isImplicit ? string.Empty : folder + "/";
+        foreach (var path in ctx.WordTimings.Where(p => p.StartsWith(folderPrefix, StringComparison.Ordinal) && !p[folderPrefix.Length..].Contains('/', StringComparison.Ordinal)).Order(NaturalComparer.Instance))
+        {
+            var file = path[folderPrefix.Length..];
+            var owner = videos
+                .Select(v => (Video: v, Matched: CourseNaming.TryMatchWordTimings(v.Stem, file, out var language), Language: language))
+                .Where(m => m.Matched)
+                .OrderByDescending(m => m.Video.Stem.Length)
+                .FirstOrDefault();
+            owner.Video?.WordTimings.Add(new WordTimingsFile(path, owner.Language));
+        }
+
         // Jellyfin's own episode images ("<video>-thumb.jpg", "<video>.jpg") are artwork, not attachments.
         direct.RemoveAll(c => videos.Any(v => CourseNaming.IsVideoImage(v.Stem, c)));
 
@@ -237,9 +254,11 @@ public static class CourseParser
     private static string Normalize(string title)
         => new string(title.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
 
-    private sealed class Context(string idScope, CourseOverrides? overrides)
+    private sealed class Context(string idScope, CourseOverrides? overrides, List<string> wordTimings)
     {
         public CourseOverrides? Overrides { get; } = overrides;
+
+        public List<string> WordTimings { get; } = wordTimings;
 
         public LectureDraft Lecture(string relativePath, FileKind kind, string stem)
             => new(Id(relativePath), kind, stem, relativePath, Overrides?.ForLecture(relativePath));
@@ -271,6 +290,8 @@ public static class CourseParser
         public List<CourseFile> Attachments { get; } = [];
 
         public List<SubtitleTrack> Subtitles { get; } = [];
+
+        public List<WordTimingsFile> WordTimings { get; } = [];
     }
 
     private sealed record SectionDraft(int? Number, string Title, string RelativePath, string FolderName, List<LectureDraft> Lectures, List<CourseFile> Resources, double SortKey, string? Description, string? ArtworkPath)
@@ -288,7 +309,8 @@ public static class CourseParser
                     l.Kind == FileKind.Video ? ++episode : null,
                     l.Attachments,
                     l.Subtitles,
-                    l.Description))
+                    l.Description,
+                    l.WordTimings))
                 .ToList();
             return new CourseSection(Number, Title, RelativePath, seasonNumber, lectures, Resources, Description, ArtworkPath);
         }

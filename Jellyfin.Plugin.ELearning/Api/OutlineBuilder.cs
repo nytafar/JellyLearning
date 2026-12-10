@@ -60,7 +60,8 @@ public static class OutlineBuilder
                     episode?.PositionTicks,
                     episode?.RunTimeTicks,
                     null,
-                    attachments);
+                    attachments,
+                    WordTimingsReader.Languages(lecture).Select(l => new OutlineWordTimings(l)).ToList());
             }
 
             return new OutlineLecture(
@@ -73,7 +74,8 @@ public static class OutlineBuilder
                 null,
                 null,
                 facts(lecture.RelativePath, lecture.Kind).ExternalUrl,
-                attachments);
+                attachments,
+                []);
         }
 
         var sections = course.Sections.Select(s =>

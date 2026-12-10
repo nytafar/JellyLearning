@@ -37,6 +37,9 @@ public sealed class ELearningController : ControllerBase
     // Documents rendered in memory (Markdown, text, HTML lectures) are capped at this size.
     private const long MaxRenderBytes = 8 * 1024 * 1024;
 
+    // Word-timings sidecars are parsed in memory too; a 2-hour lecture's is about 1-2 MB.
+    private const long MaxWordTimingsBytes = 32 * 1024 * 1024;
+
     private readonly CourseIndex _index;
     private readonly CourseLibraries _libraries;
     private readonly ProgressStore _progress;
@@ -264,6 +267,54 @@ public sealed class ELearningController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public Task<ActionResult> MarkIncomplete([FromRoute, Required] string lectureId, [FromQuery] Guid? userId)
         => SetComplete(lectureId, userId, false);
+
+    /// <summary>
+    /// Gets a video lecture's transcript with word timings, read from its <c>.words.json</c> sidecar
+    /// (see <see cref="WordTimingsReader"/>). The outline lists the languages a lecture has.
+    /// </summary>
+    /// <param name="lectureId">The lecture ID from the outline.</param>
+    /// <param name="language">Preferred language (e.g. "en"); otherwise the untagged or first sidecar.</param>
+    /// <param name="userId">Optional user (API keys and administrators only).</param>
+    /// <response code="200">Transcript returned.</response>
+    /// <response code="404">Unknown lecture, no sidecar, or not visible to the user.</response>
+    /// <response code="422">The sidecar is not word-timings JSON or is too large.</response>
+    /// <returns>The transcript.</returns>
+    [HttpGet("Lectures/{lectureId}/Words")]
+    [Produces(MediaTypeNames.Application.Json)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<Transcript>> GetWords([FromRoute, Required] string lectureId, [FromQuery] string? language = null, [FromQuery] Guid? userId = null)
+    {
+        var user = await GetUserAsync(userId).ConfigureAwait(false);
+        var file = user is null ? null : _index.GetFile(lectureId);
+        if (file?.Lecture is null || !IsAccessible(file.Course, null, user!))
+        {
+            return NotFound();
+        }
+
+        var sidecar = WordTimingsReader.Choose(file.Lecture, language);
+        var path = sidecar is null ? null : CourseIndex.ResolveInside(file.Course, sidecar.RelativePath);
+        var info = path is null ? null : new FileInfo(path);
+        if (info is null || !info.Exists)
+        {
+            return NotFound();
+        }
+
+        if (info.Length > MaxWordTimingsBytes)
+        {
+            return UnprocessableEntity("The word-timings file is too large.");
+        }
+
+        var transcript = WordTimingsReader.Read(await System.IO.File.ReadAllTextAsync(info.FullName, HttpContext.RequestAborted).ConfigureAwait(false));
+        if (transcript is null)
+        {
+            return UnprocessableEntity("The word-timings file is not faster-whisper JSON.");
+        }
+
+        Response.Headers.CacheControl = "private, no-cache";
+        return transcript;
+    }
 
     /// <summary>
     /// Gets a web UI file: the script File Transformation injects into jellyfin-web, or the course

@@ -80,12 +80,26 @@ public sealed class CourseIndex
             return null;
         }
 
-        // The index file is plain JSON on disk: never trust its relative paths to stay inside the course.
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(entry.Course.Path)) + Path.DirectorySeparatorChar;
-        var absolute = Path.GetFullPath(Path.Combine(root, entry.File.RelativePath));
-        return absolute.StartsWith(root, StringComparison.Ordinal) && absolute.Length > root.Length
+        return ResolveInside(entry.Course, entry.File.RelativePath) is { } absolute
             ? new IndexedFile(entry.Course, entry.File, entry.Lecture, absolute)
             : null;
+    }
+
+    /// <summary>
+    /// Gets the absolute path of a file of an indexed course.
+    /// </summary>
+    /// <param name="course">The course.</param>
+    /// <param name="relativePath">The file's path relative to the course folder, from the index.</param>
+    /// <returns>The absolute path, or null when it would leave the course folder.</returns>
+    public static string? ResolveInside(IndexedCourse course, string relativePath)
+    {
+        ArgumentNullException.ThrowIfNull(course);
+        ArgumentNullException.ThrowIfNull(relativePath);
+
+        // The index file is plain JSON on disk: never trust its relative paths to stay inside the course.
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(course.Path)) + Path.DirectorySeparatorChar;
+        var absolute = Path.GetFullPath(Path.Combine(root, relativePath));
+        return absolute.StartsWith(root, StringComparison.Ordinal) && absolute.Length > root.Length ? absolute : null;
     }
 
     /// <summary>

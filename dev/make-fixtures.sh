@@ -13,7 +13,8 @@ out="${FIXTURES_OUT:-$root/dev/jellyfin/courses}"
 mkdir -p "$out" "$(dirname "$out")/no-real-courses"  # the latter: empty default for /data/elearning
 owner="${PUID:-1000}:${PGID:-1000}"
 [ "$(id -u)" = 0 ] && chown "$owner" "$(dirname "$out")" "$out" "$(dirname "$out")/no-real-courses"
-stamp="$(cat "$0" "$listings"/*.txt | sha256sum | cut -d' ' -f1)"
+samples="$root/dev/fixtures"  # synthetic transcript: cue-level WebVTT and faster-whisper word timings
+stamp="$(cat "$0" "$listings"/*.txt "$samples"/* | sha256sum | cut -d' ' -f1)"
 if [ "${1:-}" = --if-changed ] && [ "$(cat "$out/.fixtures-stamp" 2>/dev/null)" = "$stamp" ]; then
   echo "fixtures up to date"; exit 0
 fi
@@ -26,7 +27,6 @@ for ext in mp4 mkv webm; do
     || ffmpeg -loglevel error -f lavfi -i testsrc=size=320x180:rate=15:duration=30 -y "$work/clip.$ext"
 done
 printf '1\n00:00:01,000 --> 00:00:05,000\nFixture subtitle\n' > "$work/sub.srt"
-printf 'WEBVTT\n\n00:00:01.000 --> 00:00:05.000\nFixture subtitle\n' > "$work/sub.vtt"
 # Real images (Jellyfin only shows decodable ones): a portrait poster and a 16:9 frame.
 ffmpeg -loglevel error -f lavfi -i "color=c=0x6a3093:size=400x600" -frames:v 1 -y "$work/poster.png"
 ffmpeg -loglevel error -f lavfi -i "testsrc=size=640x360" -frames:v 1 -y "$work/wide.png"
@@ -44,7 +44,8 @@ for listing in "$listings"/*.txt; do
       *.mkv) ln "$work/clip.mkv" "$dest" ;;
       *.webm) ln "$work/clip.webm" "$dest" ;;
       *.srt) cp "$work/sub.srt" "$dest" ;;
-      *.vtt) cp "$work/sub.vtt" "$dest" ;;
+      *.vtt) cp "$samples/transcript.vtt" "$dest" ;;
+      *.words.json) cp "$samples/transcript.words.json" "$dest" ;;
       *.pdf) cp "$work/doc.pdf" "$dest" ;;
       *-resources/*quiz*.htm*) printf '<!DOCTYPE html><html><body><h1>%s</h1></body></html>\n' "$(basename "$rel")" > "$dest" ;;
       # Udemy-style link stubs: lecture resources that only redirect to a website.

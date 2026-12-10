@@ -17,6 +17,7 @@ namespace Jellyfin.Plugin.ELearning.Api.Models;
 /// <param name="RunTimeTicks">Duration (videos only, once probed).</param>
 /// <param name="ExternalUrl">For link-stub lectures: the external page to open.</param>
 /// <param name="Attachments">Files of this lecture.</param>
+/// <param name="WordTimings">Word-timings sidecars of a video, for <c>Lectures/{id}/Words</c>; empty when it has none.</param>
 public sealed record OutlineLecture(
     string Id,
     FileKind Kind,
@@ -27,4 +28,5 @@ public sealed record OutlineLecture(
     long? PositionTicks,
     long? RunTimeTicks,
     Uri? ExternalUrl,
-    IReadOnlyList<OutlineFile> Attachments);
+    IReadOnlyList<OutlineFile> Attachments,
+    IReadOnlyList<OutlineWordTimings> WordTimings);
