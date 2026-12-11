@@ -122,6 +122,31 @@ svg.icon { width: 1.25em; height: 1.25em; fill: currentColor; flex-shrink: 0; ve
     .stage.document { height: 70vh; }
 }
 
+/* Transcript tab: the video is capped so the transcript box fits in the window below it (lecture bar,
+   tabs and panel chrome are the 11rem); on short windows the page scrolls and the video stays in view. */
+.layout.transcript-open .stage { position: sticky; top: var(--topbar); z-index: 5; max-height: 50vh; }
+.transcript { position: relative; }
+.transcript-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .5rem; font-size: .85rem; }
+.transcript-follow { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.transcript-follow input { accent-color: var(--accent); margin: 0; }
+.transcript-scroll { position: relative; overflow-y: auto; overscroll-behavior: contain; padding-right: .5rem;
+    height: max(12rem, calc(100vh - var(--topbar) - var(--stage-height, 50vh) - 11rem));
+    height: max(12rem, calc(100dvh - var(--topbar) - var(--stage-height, 50vh) - 11rem)); }
+.transcript-paragraph { display: grid; grid-template-columns: 3.75rem minmax(0, 1fr); gap: .75rem; padding: .45rem 0; }
+.transcript-time { align-self: start; background: none; border: 0; padding: .15rem 0; color: var(--accent); font-size: .8rem;
+    font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
+.transcript-time:hover { text-decoration: underline; }
+.transcript-text { margin: 0; line-height: 1.75; }
+.transcript-cue, .transcript-word { cursor: pointer; border-radius: .2rem; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.transcript-scroll:not(.words) .transcript-cue:hover, .transcript-word:hover { text-decoration: underline; text-decoration-color: var(--muted); }
+.transcript-cue.current { background: var(--accent-soft); }
+.transcript-word.current { background: var(--accent); color: #fff; }
+.transcript-resume { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); box-shadow: 0 2px 12px rgba(0, 0, 0, .6); white-space: nowrap; }
+@media (max-width: 40rem) {
+    .tab-panel.transcript-panel { padding: 1rem; }
+    .transcript-paragraph { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
 .up-next-hint { display: flex; align-items: center; justify-content: center; gap: .4rem; flex-wrap: wrap; margin: 1rem 0 0; color: var(--muted); font-size: .9rem; }
 .link-button { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
 .chip { display: inline-flex; align-items: center; gap: .2rem; padding: 0 .4rem; border-radius: .25rem; background: var(--accent-soft); color: var(--text); }

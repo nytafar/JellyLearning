@@ -27,7 +27,8 @@
         next: 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z',
         previous: 'M6 6h2v12H6zm3.5 6l8.5 6V6z',
         image: 'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z',
-        check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'
+        check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+        sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z'
     };
 
     function icon(name) {
@@ -359,6 +360,12 @@
             video.append(h('track', { kind: 'subtitles', src: base + s.DeliveryUrl, srclang: s.Language || 'und', label: s.DisplayTitle || s.Language || 'Subtitles ' + (i + 1) }));
         });
 
+        loadTranscriptCues(lecture, source).then(function (loaded) {
+            if (loaded && current === entry && playback && playback.video === video) {
+                showTranscript(video, loaded.cues, loaded.words);
+            }
+        }).catch(function (err) { console.warn('[JellyLearning player] transcript', err); });
+
         const start = userData && !userData.Played && userData.PlaybackPositionTicks ? userData.PlaybackPositionTicks / TICKS : 0;
         playback = { itemId: lecture.ItemId, mediaSourceId: source.Id, playSessionId: info.PlaySessionId, playMethod: playMethod, video: video, hls: null, timer: null, stopped: false };
         const session = playback;
@@ -462,6 +469,317 @@
         return h('div', { class: 'stage-message' }, h('h2', { text: title }), h('p', { text: text }), action || null);
     }
 
+    // ---- Transcript ----------------------------------------------------------------------------------------
+    // The Transcript tab of a video lecture: its word timings (<video>.<lang>.words.json, served by
+    // ELearning/Lectures/{id}/Words) when it has them, otherwise the cues of its first text subtitle.
+    // Cues are grouped into paragraphs; the spoken cue (and word) is highlighted and kept in view until
+    // the user scrolls the transcript; clicking a word, cue or paragraph time seeks the video.
+
+    let transcript = null; // the live view, see showTranscript
+
+    function primaryTag(language) {
+        return String(language || '').toLowerCase().split(/[-_]/)[0];
+    }
+
+    // The language to prefer: the browser's, matched loosely ("eng" streams, "en-US" browsers).
+    function languageScore(language) {
+        const wanted = primaryTag(navigator.language || 'en');
+        const tag = primaryTag(language);
+        if (!tag) {
+            return 1;
+        }
+        return tag === wanted || (tag.length === 3 && tag.slice(0, 2) === wanted) ? 2 : 0;
+    }
+
+    function best(list, score) {
+        return list.reduce(function (a, b) { return score(b) > score(a) ? b : a; }, list[0]);
+    }
+
+    function parseTimestamp(value) {
+        const parts = value.replace(',', '.').split(':').map(Number);
+        return parts.reduce(function (sum, part) { return sum * 60 + part; }, 0);
+    }
+
+    // WebVTT (as Jellyfin delivers every text subtitle) to [{ start, end, text, words: [] }].
+    function parseVtt(text) {
+        const decoder = document.createElement('textarea');
+        const cues = [];
+        text.replace(/\r\n?/g, '\n').split(/\n{2,}/).forEach(function (block) {
+            const lines = block.split('\n');
+            const at = lines.findIndex(function (l) { return l.indexOf('-->') >= 0; });
+            const timing = at < 0 ? null : lines[at].match(/^\s*((?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3})\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3})/);
+            if (!timing) {
+                return;
+            }
+            decoder.innerHTML = lines.slice(at + 1).join(' ').replace(/<[^>]*>/g, '');
+            const cueText = decoder.value.replace(/\s+/g, ' ').trim();
+            const previous = cues[cues.length - 1];
+            if (!cueText || (previous && previous.text === cueText)) {
+                return;
+            }
+            cues.push({ start: parseTimestamp(timing[1]), end: parseTimestamp(timing[2]), text: cueText, words: [] });
+        });
+        return cues.sort(function (a, b) { return a.start - b.start; });
+    }
+
+    async function loadTranscriptCues(lecture, source) {
+        const sidecars = lecture.WordTimings || [];
+        if (sidecars.length) {
+            const language = best(sidecars, function (s) { return languageScore(s.Language); }).Language;
+            try {
+                const data = await apiJson('ELearning/Lectures/' + encodeURIComponent(lecture.Id) + '/Words' + (language ? '?language=' + encodeURIComponent(language) : ''));
+                const cues = data.Segments.map(function (s) {
+                    return { start: s.Start, end: s.End, text: s.Text, words: s.Words.map(function (w) { return { start: w.Start, end: w.End, text: w.Text.trim() }; }) };
+                });
+                if (cues.length) {
+                    return { cues: cues, words: cues.some(function (c) { return c.words.length; }) };
+                }
+            } catch (err) {
+                console.warn('[JellyLearning player] word timings', err);
+            }
+        }
+        const tracks = (source.MediaStreams || []).filter(function (s) { return s.Type === 'Subtitle' && s.DeliveryUrl && s.IsTextSubtitleStream !== false; });
+        if (!tracks.length) {
+            return null;
+        }
+        const track = best(tracks, function (s) { return languageScore(s.Language) * 2 + (s.IsDefault ? 1 : 0); });
+        const response = await fetch(base + track.DeliveryUrl, { headers: headers() });
+        if (!response.ok) {
+            throw new Error('subtitles: HTTP ' + response.status);
+        }
+        const cues = parseVtt(await response.text());
+        return cues.length ? { cues: cues, words: false } : null;
+    }
+
+    // Paragraphs: a new one after a pause, or once a paragraph is long enough and a sentence ends.
+    function paragraphsOf(cues) {
+        const paragraphs = [];
+        let paragraph = null;
+        let length = 0;
+        cues.forEach(function (cue, i) {
+            const previous = cues[i - 1];
+            const gap = previous ? cue.start - previous.end : 0;
+            const sentenceEnded = previous && /[.!?…]["'”’)\]]*$/.test(previous.text);
+            if (!paragraph || gap >= 3 || (sentenceEnded && (gap >= 1.2 || length >= 450)) || length >= 1000) {
+                paragraph = [];
+                paragraphs.push(paragraph);
+                length = 0;
+            }
+            paragraph.push(cue);
+            length += cue.text.length + 1;
+        });
+        return paragraphs;
+    }
+
+    function formatClock(seconds) {
+        const s = Math.max(0, Math.floor(seconds));
+        const hours = Math.floor(s / 3600);
+        const mm = Math.floor(s / 60) % 60;
+        const ss = String(s % 60).padStart(2, '0');
+        return hours ? hours + ':' + String(mm).padStart(2, '0') + ':' + ss : mm + ':' + ss;
+    }
+
+    // Index of the last item starting at or before t (-1 when none).
+    function lastStartedAt(items, t) {
+        let lo = 0;
+        let hi = items.length - 1;
+        let found = -1;
+        while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            if (items[mid].start <= t + 0.05) {
+                found = mid;
+                lo = mid + 1;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        return found;
+    }
+
+    function hideTranscript() {
+        if (transcript) {
+            transcript.dispose();
+            transcript = null;
+        }
+        $('tab-transcript').replaceChildren();
+        const tab = document.querySelector('.tab[data-tab="transcript"]');
+        tab.hidden = true;
+        if (tab.getAttribute('aria-selected') === 'true') {
+            selectTab('overview', false);
+        }
+    }
+
+    function showTranscript(video, cues, hasWords) {
+        hideTranscript();
+        const controller = new AbortController();
+        const on = function (target, type, handler, options) {
+            target.addEventListener(type, handler, Object.assign({ signal: controller.signal }, options || {}));
+        };
+        const smooth = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        const state = { cue: -1, word: null, follow: true, frame: 0 };
+
+        const scroller = h('div', { class: 'transcript-scroll' + (hasWords ? ' words' : '') });
+        const follow = h('input', { type: 'checkbox', checked: true });
+        const resume = h('button', { type: 'button', class: 'button primary transcript-resume', hidden: true }, icon('sync'), 'Resume auto-scroll');
+        const panel = $('tab-transcript');
+        panel.replaceChildren(h('div', { class: 'transcript' },
+            h('div', { class: 'transcript-head' },
+                h('span', { class: 'muted', text: hasWords ? 'Click a word to jump to it' : 'Click a sentence to jump to it' }),
+                h('label', { class: 'transcript-follow' }, follow, 'Auto-scroll')),
+            scroller,
+            resume));
+
+        paragraphsOf(cues).forEach(function (paragraph) {
+            const text = h('p', { class: 'transcript-text' });
+            paragraph.forEach(function (cue, i) {
+                cue.el = h('span', { class: 'transcript-cue' });
+                if (cue.words.length) {
+                    cue.words.forEach(function (word, w) {
+                        word.el = h('span', { class: 'transcript-word', text: word.text });
+                        cue.el.append(w ? ' ' : '', word.el);
+                    });
+                } else {
+                    cue.el.textContent = cue.text;
+                }
+                text.append(i ? ' ' : '', cue.el);
+            });
+            const start = paragraph[0].start;
+            scroller.append(h('div', { class: 'transcript-paragraph' },
+                h('button', { type: 'button', class: 'transcript-time', text: formatClock(start), 'aria-label': 'Play from ' + formatClock(start), onclick: function () { seek(start); } }),
+                text));
+        });
+
+        // Item lookups for the click handler.
+        const byElement = new Map();
+        cues.forEach(function (cue) {
+            byElement.set(cue.el, cue.start);
+            cue.words.forEach(function (word) { byElement.set(word.el, word.start); });
+        });
+
+        function setFollow(value) {
+            state.follow = value;
+            follow.checked = value;
+            resume.hidden = value;
+            if (value) {
+                reveal(true);
+            }
+        }
+
+        function seek(seconds) {
+            video.currentTime = seconds;
+            setFollow(true);
+            update();
+        }
+
+        // Keeps the spoken cue in the upper part of the transcript box; scrolls only the box, never the page.
+        function reveal(force) {
+            const cue = cues[state.cue];
+            if (!cue || !state.follow || scroller.clientHeight === 0) {
+                return;
+            }
+            const top = cue.el.offsetTop; // the scroll box is the offset parent (position: relative)
+            const view = scroller.clientHeight;
+            const position = top - scroller.scrollTop;
+            if (force || position < view * 0.1 || position + cue.el.offsetHeight > view * 0.65) {
+                scroller.scrollTo({ top: Math.max(0, top - view * 0.25), behavior: smooth ? 'smooth' : 'auto' });
+            }
+        }
+
+        function update() {
+            const t = video.currentTime || 0;
+            const index = lastStartedAt(cues, t);
+            if (index !== state.cue) {
+                if (cues[state.cue]) {
+                    cues[state.cue].el.classList.remove('current');
+                }
+                state.cue = index;
+                if (cues[index]) {
+                    cues[index].el.classList.add('current');
+                }
+                reveal(false);
+            }
+            let word = null;
+            const cue = cues[index];
+            if (cue && cue.words.length) {
+                const w = lastStartedAt(cue.words, t);
+                const candidate = cue.words[w];
+                const next = cue.words[w + 1];
+                if (candidate && t <= Math.max(candidate.end + 0.25, next ? Math.min(next.start, candidate.end + 1) : candidate.end + 0.25)) {
+                    word = candidate;
+                }
+            }
+            if (word !== state.word) {
+                if (state.word) {
+                    state.word.el.classList.remove('current');
+                }
+                state.word = word;
+                if (word) {
+                    word.el.classList.add('current');
+                }
+            }
+        }
+
+        // Word highlights need more than timeupdate's ~4 updates a second.
+        function tick() {
+            update();
+            state.frame = !video.paused && !video.ended ? requestAnimationFrame(tick) : 0;
+        }
+
+        function startTicking() {
+            if (hasWords && !state.frame) {
+                state.frame = requestAnimationFrame(tick);
+            }
+        }
+
+        // Anything the user does to scroll the transcript stops following; the button brings it back.
+        function userScrolled() {
+            if (state.follow) {
+                setFollow(false);
+            }
+        }
+
+        on(scroller, 'wheel', userScrolled, { passive: true });
+        on(scroller, 'touchmove', userScrolled, { passive: true });
+        on(scroller, 'mousedown', function (e) { if (e.target === scroller) { userScrolled(); } });
+        on(scroller, 'keydown', function (e) {
+            if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].indexOf(e.key) >= 0 && e.target === scroller) {
+                userScrolled();
+            }
+        });
+        on(scroller, 'click', function (e) {
+            if (window.getSelection && String(window.getSelection()).length) {
+                return; // selecting text to copy, not seeking
+            }
+            const target = e.target.closest('.transcript-word, .transcript-cue');
+            if (target && byElement.has(target)) {
+                seek(byElement.get(target));
+            }
+        });
+        on(follow, 'change', function () { setFollow(follow.checked); });
+        on(resume, 'click', function () { setFollow(true); });
+        on(video, 'timeupdate', update);
+        on(video, 'seeked', update);
+        on(video, 'playing', startTicking);
+
+        transcript = {
+            reveal: function () { reveal(true); },
+            dispose: function () {
+                controller.abort();
+                cancelAnimationFrame(state.frame);
+            }
+        };
+
+        const tab = document.querySelector('.tab[data-tab="transcript"]');
+        tab.hidden = false;
+        if (preferredTab() === 'transcript') {
+            selectTab('transcript', false);
+        }
+        update();
+        if (!video.paused) {
+            startTicking();
+        }
+    }
+
     // ---- Navigation ---------------------------------------------------------------------------------------
 
     let upNextTimer = null;
@@ -540,6 +858,7 @@
         }
         const stopped = stopPlayback();
         objectUrls.splice(0).forEach(URL.revokeObjectURL);
+        hideTranscript();
 
         current = entry;
         viewingFile = null;
@@ -571,10 +890,20 @@
         }
     }
 
+    // Scrolls only the outline's own box (wide layout). Below the video (narrow layout) the page itself
+    // would scroll, moving the video and the transcript out of view, so it is left alone there.
     function scrollCurrentIntoView() {
         const el = document.querySelector('.lecture.current');
-        if (el && el.scrollIntoView) {
-            el.scrollIntoView({ block: 'nearest' });
+        const box = $('sections');
+        if (!el || box.scrollHeight <= box.clientHeight) {
+            return;
+        }
+        const item = el.getBoundingClientRect();
+        const view = box.getBoundingClientRect();
+        if (item.top < view.top) {
+            box.scrollTop += item.top - view.top;
+        } else if (item.bottom > view.bottom) {
+            box.scrollTop += item.bottom - view.bottom;
         }
     }
 
@@ -636,6 +965,7 @@
     // A resource opened from a lecture replaces the stage; the lecture bar offers the way back.
     async function openFileInStage(file) {
         const stopped = stopPlayback();
+        hideTranscript();
         const stage = $('stage');
         stage.className = 'stage document';
         stage.replaceChildren(message('Loading…', file.Name));
@@ -805,18 +1135,48 @@
         panel.replaceChildren(...(blocks.length ? blocks : [h('p', { class: 'muted', text: 'No resources for this lecture.' })]));
     }
 
-    function selectTab(name) {
+    const tabKey = 'jellylearning-player-tab';
+
+    // The tab the user picked last (kept across lectures and visits, so the transcript stays open).
+    function preferredTab() {
+        try {
+            return localStorage.getItem(tabKey) || 'overview';
+        } catch (e) {
+            return 'overview';
+        }
+    }
+
+    function selectTab(name, remember) {
+        if (remember !== false) {
+            try {
+                localStorage.setItem(tabKey, name);
+            } catch (e) { /* private mode: just not remembered */ }
+        }
         document.querySelectorAll('.tab').forEach(function (t) {
             const selected = t.dataset.tab === name;
             t.setAttribute('aria-selected', String(selected));
             $('tab-' + t.dataset.tab).hidden = !selected;
         });
+        // With the transcript open the video stays in view (sticky) while the page scrolls to it.
+        $('layout').classList.toggle('transcript-open', name === 'transcript');
+        if (name === 'transcript' && transcript) {
+            transcript.reveal();
+        }
     }
 
     function setupChrome() {
         document.querySelectorAll('.tab').forEach(function (tab) {
             tab.addEventListener('click', function () { selectTab(tab.dataset.tab); });
         });
+        if (preferredTab() === 'resources') {
+            selectTab('resources', false); // the transcript tab selects itself once a lecture has one
+        }
+        // The transcript box fills the window below the (sticky) video: it needs the stage's height.
+        if (window.ResizeObserver) {
+            new ResizeObserver(function (items) {
+                $('layout').style.setProperty('--stage-height', Math.round(items[0].contentRect.height) + 'px');
+            }).observe($('stage'));
+        }
         $('close-sidebar').append(icon('close'));
         $('close-sidebar').addEventListener('click', function () {
             $('layout').classList.add('sidebar-closed');

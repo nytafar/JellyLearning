@@ -148,6 +148,24 @@ check("DELETE Complete undoes it", status == 204 and again == before)
 status, _, _ = request("POST", f"/ELearning/Lectures/{episode['Id']}/Complete", token)
 check("video lectures can't be completed through the plugin", status == 400, status)
 
+# Word-timings sidecars (Sample - Transcripts): listed per video, served as a transcript, never a resource.
+transcripts = outlines[next(p for p in outlines if p.endswith("Sample - Transcripts"))]
+by_title = {l["Title"]: l for _, l in walk(transcripts)}
+timed, vtt_only, plain = by_title["With word timings"], by_title["Subtitles only"], by_title["No transcript"]
+check("outline lists word timings only for the video that has them",
+      timed.get("WordTimings") == [{"Language": "en"}] and vtt_only.get("WordTimings") == [] and plain.get("WordTimings") == [],
+      [timed.get("WordTimings"), vtt_only.get("WordTimings")])
+check("word-timings sidecar is not a resource or attachment",
+      not any(f["Name"].endswith(".json") for _, l in walk(transcripts) for f in l["Attachments"]) and not any(f["Name"].endswith(".json") for f in transcripts["Resources"]))
+words = call("GET", f"/ELearning/Lectures/{timed['Id']}/Words", token=token, language="en")
+first = words["Segments"][0]
+check(f"words endpoint returns the transcript ({len(words['Segments'])} segments)",
+      len(words["Segments"]) == 8 and first["Text"] == "Welcome to the transcript fixture." and first["Words"][0] == {"Start": 0.5, "End": 0.88, "Text": " Welcome"}, first)
+status, _, _ = request("GET", f"/ELearning/Lectures/{vtt_only['Id']}/Words", token)
+check("words endpoint: lecture without a sidecar -> 404", status == 404, status)
+status, _, _ = request("GET", f"/ELearning/Lectures/{timed['Id']}/Words", outsider_token)
+check("words endpoint: user without library access -> 404", status == 404, status)
+
 # 5. Refusals.
 for name, (method, p) in {
     "unknown file ID": ("GET", "/ELearning/Files/0123456789abcdef01234567"),
