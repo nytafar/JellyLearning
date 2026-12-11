@@ -79,9 +79,15 @@ Run against the running instance; each reads `dev/.env` itself.
   course unless `--keep`. To run it without touching your main dev instance, start a second one:
   `DEV_STATE=/abs/path JELLYFIN_PORT=8197 SETUP_ENV_FILE=/state/.env ELEARNING_SOURCE= docker compose -p jl-cj -f dev/compose.yaml up -d`,
   then `DEV_ENV_FILE=/abs/path/.env DEV_STATE=/abs/path JELLYFIN_URL=http://localhost:8197 dev/test-course-json.py`.
+- `dev/test-transcript-ui.py [screenshot-dir]`: the player's Transcript tab in headless Chromium, on the
+  `Sample - Transcripts` fixture (word timings, subtitles only, neither): highlights follow playback,
+  clicks seek, scrolling stops auto-scroll, no tab without a transcript; screenshots go to
+  `artifacts/transcript-ui/`. The only dev script that is not standard-library Python: run it with
+  `uv run --with playwright dev/test-transcript-ui.py`. It needs a Chromium that plays H.264/AAC (a
+  distribution build on `PATH`, or `CHROMIUM=/path`); Playwright's own lacks the codecs.
 - `dev/ui-view.py [name]`: courses as the web client lists them.
 - `dev/library-report.sh [path]`: raw Series/Season/Episode rows from the database (needs `sqlite3`).
-- `dev/make-fixtures.sh`: rebuild the test courses by hand (needs `ffmpeg`). The fixture `Sample - Markdown Notes` gets a `course.json` (see `docs/course-json.md`): after a scan it shows as "Markdown Notes (course.json)" with sections "Further" then "Basics" and a first lecture "Hello!".
+- `dev/make-fixtures.sh`: rebuild the test courses by hand (needs `ffmpeg`). The fixture `Sample - Markdown Notes` gets a `course.json` (see `docs/course-json.md`): after a scan it shows as "Markdown Notes (course.json)" with sections "Further" then "Basics" and a first lecture "Hello!". Subtitles and `*.words.json` get the synthetic transcript in `dev/fixtures/` (`Sample - Transcripts`).
 
 ## Inspecting
 

@@ -146,6 +146,15 @@ course folder (all keys optional; comments and trailing commas are allowed):
 - Titles and order follow the file on every scan. Descriptions, `studio` and `year` are only
   written, never cleared: removing one from the file leaves the last value in Jellyfin.
 
+## Transcripts
+
+Video lectures with a transcript get a **Transcript** tab in the course player: the text in
+paragraphs, the spoken sentence (and word) highlighted and kept in view until you scroll, and a
+click on a word or sentence jumps the video there. The text comes from a word-timings sidecar
+`<video>.<lang>.words.json` (faster-whisper JSON, e.g. `03 Setup.en.words.json`) next to the video,
+or else from the lecture's subtitles (`03 Setup.en.vtt`). The sidecar belongs to its video like a
+subtitle and is never listed as a resource. Format and details: [docs/transcripts.md](docs/transcripts.md).
+
 ## Development
 
 Needs Docker; the .NET 10 SDK and Python 3 only for the parts you run on the host.
@@ -184,7 +193,8 @@ Against the running dev instance (they read `dev/.env` themselves):
 `dev/verify-library.py` checks every course in Jellyfin against the parser,
 `dev/test-progress.py` checks the completion rule with simulated playback and
 `dev/test-api.py` checks the `/ELearning` API (run all three after each change and after server
-upgrades); `dev/ui-view.py` prints courses as jellyfin-web lists them;
+upgrades); `dev/test-transcript-ui.py` checks the player's Transcript tab in headless Chromium
+(needs Playwright: `uv run --with playwright dev/test-transcript-ui.py`); `dev/ui-view.py` prints courses as jellyfin-web lists them;
 `dev/library-report.sh` dumps the raw database view.
 
 ## License

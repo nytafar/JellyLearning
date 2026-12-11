@@ -178,6 +178,8 @@ Jellyfin's own on every progress report and stop, for items in course libraries 
 - `GET Files/{fileId}/Render` → Markdown → HTML (Markdig); HTML served with a strict CSP and
   shown in a sandboxed iframe.
 - `POST Lectures/{lectureId}/Complete` / `DELETE …` → non-video lecture completion per user.
+- `GET Lectures/{lectureId}/Words[?language=]` → the video's `.words.json` read into a transcript
+  (segments and timed words) for the player's Transcript tab; 404 without a sidecar, 422 if unreadable.
 - All take an optional `userId` (API keys and administrators only, like Jellyfin's endpoints).
 
 ### Web UI (injected)
@@ -277,6 +279,10 @@ Rules settled while implementing (in addition to "Parsing rules" above):
 - Loose videos next to section folders form an implicit first section "Lectures".
 - Subtitles: `<video>{.|_|-| }<lang>[.<flag>].<ext>`, matched to the longest video name;
   unmatched subtitles become section resources.
+- Word timings (1.3.0): `<video>[{.|_|-| }<lang>].words.json` (faster-whisper JSON) is matched like a
+  subtitle and becomes the video's `WordTimings`; every `*.words.json` is taken out of the listing
+  first, so it is never a resource or lecture, and one without a video is ignored. See
+  `docs/transcripts.md`.
 - Cover: `poster|cover|folder.<image>` in the course folder; the same in a section folder is the section's
   cover (fork, 2026-12-04). `<video>-thumb.<image>` / `<video>.<image>` are episode images. None are resources.
 - ~~Known limitation: slugs lose apostrophes~~ — fixed 2026-11-08 (contraction rule, see
@@ -544,6 +550,17 @@ Manual checks before v1.2.0 (the live script reads Jellyfin's API, not the UI; u
   live script; the README claim stays unverified until this is checked).
 - [ ] Clearing a leftover description via Refresh metadata → Replace all (untested; the docs say so).
 - [ ] Not in the docs yet: a scan within 30 s of editing the file can see the old content (catalog cache).
+
+### Transcript tab (1.3.0, fork branch `transcript-panel`)
+Player tab "Transcript" for video lectures: text in paragraphs, the spoken cue (and word) highlighted,
+auto-scroll that stops when the user scrolls the transcript ("Resume auto-scroll"), click to seek,
+hidden without a transcript. Source: the `.words.json` sidecar (`Courses/WordTimingsFile`,
+`Api/WordTimingsReader`, `GET Lectures/{id}/Words`, outline `WordTimings`), else the first text
+subtitle Jellyfin delivers as WebVTT (parsed in `player.js`; no server code). Reference:
+`docs/transcripts.md`. Fixture `Sample - Transcripts` (synthetic `dev/fixtures/transcript.*`):
+word timings, subtitles only, neither. Checked by `dev/test-api.py` (endpoint) and
+`dev/test-transcript-ui.py` (headless Chromium via Playwright, the one dev script that is not
+standard-library only).
 
 ### Later
 - Quiz score tracking (read results from the HTML quiz via postMessage).
